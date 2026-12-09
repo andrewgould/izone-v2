@@ -34,7 +34,7 @@ FIRMWARE_RETRY = 600  # seconds, after a failed read
 # failures that quickly recover) doesn't trip it, but a genuinely wedged
 # hub does - letting an automation power-cycle the hardware. A command that
 # succeeds resets the count, and so does the bridge answering again after
-# being unreachable (it has usually just been power-cycled).
+# being unreachable.
 COMMAND_FAILURE_WINDOW = 300
 OVERLOAD_THRESHOLD = 3
 

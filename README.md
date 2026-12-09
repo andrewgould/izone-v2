@@ -192,7 +192,7 @@ The **Bridge overloaded** binary sensor turns on when commands keep failing
 (≥3 failures within 5 minutes, with no successful command since), and the
 **Command failures** sensor exposes the running count. A command that gets
 through resets the count, and so does the bridge answering again after it was
-unreachable, so a power cycle doesn't leave the sensor on to trigger another. Use either to drive a recovery automation — for example, power-
+unreachable. Use either to drive a recovery automation — for example, power-
 cycling the hub via a smart plug:
 
 ```yaml

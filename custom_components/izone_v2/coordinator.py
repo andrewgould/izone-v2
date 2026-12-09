@@ -117,11 +117,10 @@ class IZoneCoordinator(DataUpdateCoordinator[IZoneData]):
     def _forget_failures_after_outage(self) -> None:
         """Clear the failure count once the bridge answers again after an outage.
 
-        The usual reason the bridge was unreachable is that something (often
-        an automation acting on "Bridge overloaded") power-cycled it. The
-        failures from before describe hardware that has since restarted, and
-        keeping them would turn "Bridge overloaded" straight back on as the
-        entities come back - which set off a second power cycle on 10 Dec 2026.
+        Failures from before an outage describe a bridge that has since gone
+        away and come back (often restarted). Keeping them would turn "Bridge
+        overloaded" straight back on as the entities become available again,
+        re-triggering anything that acts on it.
         """
         if self._command_failures:
             _LOGGER.debug(

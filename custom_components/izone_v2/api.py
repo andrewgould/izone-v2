@@ -51,12 +51,10 @@ COMMAND_BUSY_RETRIES = 6
 COMMAND_BUSY_DELAYS = (0.5, 1.0, 2.0, 3.0, 5.0, 8.0)
 
 # Retry behaviour for '{ERROR}' command replies. The controller sometimes
-# answers {ERROR} to an ordinary zone command and takes the same command a
-# little later: on 10 Dec 2026 three zone commands in a row got {ERROR} (enough
-# to trip "Bridge overloaded" and power-cycle the hardware), and a setpoint
-# change from the UI got {ERROR} and then {OK} when sent again a minute later.
-# So {ERROR} is retried a few times, further apart than BUSY, before the
-# command counts as failed. Favourite edits and the filter reset opt out:
+# answers {ERROR} to an ordinary, valid zone command and accepts the identical
+# command a little later (seen on a COCBH-4F5 hub, firmware 4.39). So {ERROR}
+# is retried a few times, further apart than BUSY, before the command counts
+# as failed. Favourite edits and the filter reset opt out:
 # {ERROR} there is expected and handled by their own read-back.
 COMMAND_ERROR_RETRIES = 3
 COMMAND_ERROR_DELAYS = (2.0, 5.0, 10.0)

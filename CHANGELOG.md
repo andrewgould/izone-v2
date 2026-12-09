@@ -6,21 +6,18 @@ release's notes are its section of this file.
 
 ## 1.14.2
 
-- **`{ERROR}` replies are retried.** The controller sometimes answers `{ERROR}`
-  to an ordinary zone command and accepts the same command shortly afterwards.
-  Commands now get three more tries, 2, 5 and 10 seconds apart, before they
-  fail. Before, one bad moment failed the command outright: a setpoint change
-  from the dashboard showed an error, and three zone commands in a row tripped
-  **Bridge overloaded**. Favourite edits and the filter reset are unchanged.
-  `{ERROR}` is expected there, and they check the result by reading it back.
-- **Bridge overloaded no longer power-cycles twice.** The failure count is
-  cleared when the bridge answers again after being unreachable. Before, the
-  sensor came back **on** with the other entities after a power cycle, which
-  set off a second power cycle in an automation triggered on it.
-- **A successful command clears the failure count.** Bridge overloaded now
-  means commands are failing right now, not that three failed at some point in
-  the last five minutes.
-- The README's example power-cycle automation now triggers only `from: "off"`.
+- **`{ERROR}` replies are retried.** Some controllers occasionally answer
+  `{ERROR}` to a valid zone command and accept the same command moments
+  later. Commands now get three more tries, 2, 5 and 10 seconds apart, before
+  they fail, so a setpoint or mode change no longer errors out on one bad
+  reply. Favourite edits and the filter reset are unchanged: `{ERROR}` is
+  expected there, and they check the result by reading it back.
+- **Bridge overloaded reflects the current state.** A successful command now
+  clears the failure count, so the sensor goes off once commands get through
+  again instead of staying on for the rest of the five-minute window. The
+  count is also cleared when the bridge comes back after being unreachable,
+  so the sensor no longer reappears as **on** along with the other entities.
+- The README's example recovery automation now triggers only `from: "off"`.
 
 ## 1.14.1
 
