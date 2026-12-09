@@ -4,6 +4,18 @@ Versions follow [semantic versioning](https://semver.org/). The version in
 `manifest.json` is what HACS installs, and each release tag must match it. A
 release's notes are its section of this file.
 
+## 1.14.1
+
+**Requires Home Assistant 2026.11.0 or newer** (was 2026.8.0). On an older
+Home Assistant, stay on 1.14.0.
+
+- The climate entities use Home Assistant's renamed temperature properties
+  (`native_temperature_unit`, `native_current_temperature`,
+  `native_target_temperature`). The old names log a deprecation warning at
+  startup since 2026.11 and stop working in 2027.11. The new names only exist
+  from 2026.11, hence the new minimum. Entity states and attributes are
+  unchanged.
+
 ## 1.14.0
 
 - **Reset the filter warning from Home Assistant.** A new button, **Reset
