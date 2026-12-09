@@ -97,7 +97,7 @@ async def async_setup_entry(
 class IZoneClimateMixin(ClimateEntity):
     """Shared temperature-limit handling."""
 
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = PRECISION_HALVES
 
     @property
@@ -184,11 +184,11 @@ class IZoneAcClimate(IZoneEntity, IZoneClimateMixin):
         return modes
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         return temp_from_wire(self.system.get("Temp"))
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         return temp_from_wire(self.system.get("Setpoint"))
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
@@ -235,13 +235,13 @@ class IZoneZoneClimate(IZoneZoneEntity, IZoneClimateMixin):
         return ZONE_MODE_TO_HVAC.get(int(self.zone.get("Mode", 0)), HVACMode.OFF)
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         if self.zone.get("SensorFault"):
             return None
         return temp_from_wire(self.zone.get("Temp"))
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         return temp_from_wire(self.zone.get("Setpoint"))
 
     @property
