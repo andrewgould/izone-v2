@@ -1,0 +1,122 @@
+blueprint:
+  name: iZone - power-cycle when the bridge is overloaded
+  description: >-
+    Cuts and restores power to the iZone bridge (and, optionally, the wall
+    controller) through smart plugs when the integration's **Bridge
+    overloaded** sensor stays on.
+
+
+    It only acts when the sensor turns on from off, so the sensor coming back
+    after an outage doesn't count. Once it has acted, it ignores the sensor
+    for a cool-down period while the hardware restarts and settles.
+
+
+    Only use this with plugs that power nothing but the iZone hardware.
+  domain: automation
+  source_url: https://github.com/andrewgould/izone-v2/blob/main/blueprints/automation/izone_v2/power_cycle_when_overloaded.yaml
+  input:
+    overloaded_sensor:
+      name: Bridge overloaded sensor
+      description: The iZone integration's "Bridge overloaded" binary sensor.
+      selector:
+        entity:
+          filter:
+            - integration: izone_v2
+              domain: binary_sensor
+    bridge_switch:
+      name: Bridge plug
+      description: The switch that powers the iZone bridge (hub).
+      selector:
+        entity:
+          filter:
+            - domain: switch
+    controller_switch:
+      name: Wall controller plug (optional)
+      description: >-
+        The switch that powers the wall controller, if it's on a plug of its
+        own. It's switched back on first, and the bridge follows once the
+        controller has had time to start.
+      default: []
+      selector:
+        entity:
+          filter:
+            - domain: switch
+    overloaded_for:
+      name: Overloaded for
+      description: >-
+        How long the sensor has to stay on before power is cut. Commands are
+        already retried, so a short spell usually clears by itself.
+      default:
+        minutes: 2
+      selector:
+        duration:
+    off_time:
+      name: Power off for
+      description: How long the power stays off.
+      default:
+        seconds: 30
+      selector:
+        duration:
+    controller_start_time:
+      name: Controller start-up time
+      description: >-
+        With a wall controller plug: how long to wait after the controller is
+        back on before restoring the bridge.
+      default:
+        minutes: 1
+      selector:
+        duration:
+    cooldown:
+      name: Cool-down
+      description: >-
+        How long to ignore the sensor after a power cycle, so a bridge that is
+        still restarting doesn't set off another.
+      default:
+        minutes: 15
+      selector:
+        duration:
+    extra_actions:
+      name: Also do (optional)
+      description: Actions to run after the power cycle, such as a notification.
+      default: []
+      selector:
+        action:
+
+mode: single
+max_exceeded: silent
+
+variables:
+  controller_switch: !input controller_switch
+
+triggers:
+  - trigger: state
+    entity_id: !input overloaded_sensor
+    from: "off"
+    to: "on"
+    for: !input overloaded_for
+
+actions:
+  - action: switch.turn_off
+    target:
+      entity_id: !input bridge_switch
+  - if:
+      - condition: template
+        value_template: "{{ controller_switch | length > 0 }}"
+    then:
+      - action: switch.turn_off
+        target:
+          entity_id: !input controller_switch
+  - delay: !input off_time
+  - if:
+      - condition: template
+        value_template: "{{ controller_switch | length > 0 }}"
+    then:
+      - action: switch.turn_on
+        target:
+          entity_id: !input controller_switch
+      - delay: !input controller_start_time
+  - action: switch.turn_on
+    target:
+      entity_id: !input bridge_switch
+  - sequence: !input extra_actions
+  - delay: !input cooldown
