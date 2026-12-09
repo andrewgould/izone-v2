@@ -34,6 +34,13 @@ BATTERY_LEVELS = {0: "full", 1: "half", 2: "empty"}
 # RfSignalLevel_e
 RF_SIGNAL_LEVELS = {0: "full", 1: "half", 2: "quarter", 3: "none"}
 
+# Zone balance fields (installer airflow balancing, % in steps of 5)
+# -> (unique_id suffix, entity name)
+BALANCE_KEYS = {
+    "BalanceMax": ("balance_max", "Balance maximum"),
+    "BalanceMin": ("balance_min", "Balance minimum"),
+}
+
 # "CtrlZone" value meaning the unit runs to its own setpoint, not a zone's
 CTRL_ZONE_UNIT = 15
 
@@ -62,6 +69,11 @@ async def async_setup_entry(
     for zone in coordinator.data.zones:
         index = zone["Index"]
         entities.append(IZoneDamperPositionSensor(coordinator, index))
+        entities.extend(
+            IZoneZoneBalanceSensor(coordinator, index, key)
+            for key in BALANCE_KEYS
+            if key in zone
+        )
         if zone.get("SensType", ROOM_SENSOR_NONE) != ROOM_SENSOR_NONE:
             entities.append(IZoneZoneTempSensor(coordinator, index))
         if zone.get("SensType") == ROOM_SENSOR_WIRELESS and "BattVolt" in zone:
@@ -362,6 +374,34 @@ class IZoneDamperPositionSensor(IZoneZoneEntity, SensorEntity):
     def native_value(self) -> int | None:
         try:
             return int(self.zone["DmpPos"])
+        except (KeyError, TypeError, ValueError):
+            return None
+
+
+class IZoneZoneBalanceSensor(IZoneZoneEntity, SensorEntity):
+    """A zone's airflow balance limit, as set by the installer.
+
+    ``BalanceMax`` caps how far the controller opens the zone's damper and
+    ``BalanceMin`` is the least it leaves it open, so they set the zone's
+    share of the air. Read-only here: they're commissioning settings, and the
+    point is to notice when someone changes them.
+    """
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_icon = "mdi:tune-variant"
+
+    def __init__(self, coordinator: IZoneCoordinator, index: int, key: str) -> None:
+        super().__init__(coordinator, index)
+        self._key = key
+        suffix, name = BALANCE_KEYS[key]
+        self._attr_name = name
+        self._attr_unique_id = f"{coordinator.data.uid}_zone{self._index}_{suffix}"
+
+    @property
+    def native_value(self) -> int | None:
+        try:
+            return int(self.zone[self._key])
         except (KeyError, TypeError, ValueError):
             return None
 

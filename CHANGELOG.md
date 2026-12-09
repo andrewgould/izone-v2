@@ -19,6 +19,12 @@ release's notes are its section of this file.
   reply and reads the system status back: if the warning is still on, the press
   fails with an error saying so. The command doesn't count against bridge
   health, so its odd reply can't trip "Bridge overloaded".
+- **Zone airflow balance.** Each zone gets two diagnostic sensors, **Balance
+  maximum** and **Balance minimum** (%), from the `BalanceMax`/`BalanceMin`
+  fields already in the zone status. They're the installer's balancing limits:
+  how far the controller opens the zone's damper, and the least it leaves it
+  open. Read-only, so a change made at the wall controller or by an installer
+  shows up in the history. No extra bridge requests.
 - This changelog, backfilled from the GitHub release notes, and a release
   workflow that publishes each version's section as its notes.
 
