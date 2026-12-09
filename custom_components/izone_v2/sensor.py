@@ -273,7 +273,7 @@ class IZoneSleepRemainingSensor(IZoneEntity, SensorEntity):
 
 
 class IZoneCommandFailuresSensor(IZoneEntity, SensorEntity):
-    """Count of failed commands in the recent window.
+    """Count of failed commands in the recent window since the last success.
 
     A numeric companion to the "Bridge overloaded" binary sensor, for
     dashboards and numeric-threshold automations.

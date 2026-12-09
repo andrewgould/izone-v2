@@ -63,8 +63,9 @@ class IZoneBridgeOverloadedSensor(IZoneEntity, BinarySensorEntity):
     """On when commands are repeatedly failing (bridge wedged/overloaded).
 
     Intended as an automation trigger: e.g. power-cycle the iZone hub /
-    controller when this stays on. It reflects command failures (busy
-    exhaustion or connection errors), not poll blips.
+    controller when this stays on. It reflects command failures (busy or
+    {ERROR} replies that outlast their retries, or connection errors), not
+    poll blips. It goes off again as soon as a command succeeds.
     """
 
     _attr_name = "Bridge overloaded"

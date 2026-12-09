@@ -50,6 +50,17 @@ REQUEST_TIMEOUT = 10.0
 COMMAND_BUSY_RETRIES = 6
 COMMAND_BUSY_DELAYS = (0.5, 1.0, 2.0, 3.0, 5.0, 8.0)
 
+# Retry behaviour for '{ERROR}' command replies. The controller sometimes
+# answers {ERROR} to an ordinary zone command and takes the same command a
+# little later: on 10 Dec 2026 three zone commands in a row got {ERROR} (enough
+# to trip "Bridge overloaded" and power-cycle the hardware), and a setpoint
+# change from the UI got {ERROR} and then {OK} when sent again a minute later.
+# So {ERROR} is retried a few times, further apart than BUSY, before the
+# command counts as failed. Favourite edits and the filter reset opt out:
+# {ERROR} there is expected and handled by their own read-back.
+COMMAND_ERROR_RETRIES = 3
+COMMAND_ERROR_DELAYS = (2.0, 5.0, 10.0)
+
 # Retry behaviour for transient connection failures (timeout / reset /
 # refused). The bridge is a single-connection embedded server that
 # intermittently drops requests, especially right after a command while it
@@ -763,10 +774,11 @@ class IZoneApi:
 
         ``report=False`` keeps a command out of the bridge-health count, for
         commands whose replies aren't a health signal (see the favourite
-        editing wrappers).
+        editing wrappers). Those commands also skip the {ERROR} retries:
+        their callers check the result by reading it back.
         """
         try:
-            await self._send_command(payload)
+            await self._send_command(payload, retry_error=report)
         except IZoneError:
             if report:
                 self._report_command_result(ok=False)
@@ -803,7 +815,9 @@ class IZoneApi:
             f"Bridge {self.host} gave no usable system status after the filter reset"
         )
 
-    async def _send_command(self, payload: dict[str, Any]) -> None:
+    async def _send_command(
+        self, payload: dict[str, Any], *, retry_error: bool = True
+    ) -> None:
         """POST a command to /iZoneCommandV2 and verify the OK result.
 
         Documented results: OK, InvalidRequest, InvalidUser, UserNotAllowed,
@@ -812,34 +826,48 @@ class IZoneApi:
         '{BUSY}' while still actuating a previous command (e.g. a damper
         motor mid-travel) - this is transient, not a rejection, so retry
         with backoff instead of failing the whole action (scenes commonly
-        trigger several zone commands back-to-back and hit this).
+        trigger several zone commands back-to-back and hit this). '{ERROR}'
+        is often transient too (see COMMAND_ERROR_DELAYS), so it gets a few
+        slower retries unless ``retry_error`` is False.
         """
-        last_reply = ""
-        for attempt in range(COMMAND_BUSY_RETRIES + 1):
+        busy_tries = error_tries = 0
+        while True:
             text = (await self._post(COMMAND_ENDPOINT, payload)).strip()
             _LOGGER.debug("Bridge %s command %s -> %r", self.host, payload, text)
-            normalised = text.strip('{}" \t\r\n')
+            normalised = text.strip('{}" \t\r\n').upper()
             if normalised == "OK":
                 return
-            last_reply = text
-            if normalised != "BUSY":
+            if normalised == "BUSY":
+                if busy_tries >= COMMAND_BUSY_RETRIES:
+                    raise IZoneBusyError(
+                        f"Bridge {self.host} still busy after {COMMAND_BUSY_RETRIES} "
+                        f"retries for command {payload}: {text[:200]!r}"
+                    )
+                delay = COMMAND_BUSY_DELAYS[busy_tries]
+                busy_tries += 1
+                kind, tries, limit = "busy", busy_tries, COMMAND_BUSY_RETRIES
+            elif (
+                normalised == "ERROR"
+                and retry_error
+                and error_tries < COMMAND_ERROR_RETRIES
+            ):
+                delay = COMMAND_ERROR_DELAYS[error_tries]
+                error_tries += 1
+                kind, tries, limit = "answered {ERROR}", error_tries, COMMAND_ERROR_RETRIES
+            else:
                 raise IZoneCommandError(
                     f"Bridge {self.host} rejected command {payload}: {text[:200]!r}"
                 )
-            if attempt < COMMAND_BUSY_RETRIES:
-                _LOGGER.debug(
-                    "Bridge %s busy, retrying command %s in %.1fs (attempt %d/%d)",
-                    self.host,
-                    payload,
-                    COMMAND_BUSY_DELAYS[attempt],
-                    attempt + 1,
-                    COMMAND_BUSY_RETRIES,
-                )
-                await asyncio.sleep(COMMAND_BUSY_DELAYS[attempt])
-        raise IZoneBusyError(
-            f"Bridge {self.host} still busy after {COMMAND_BUSY_RETRIES} retries "
-            f"for command {payload}: {last_reply[:200]!r}"
-        )
+            _LOGGER.debug(
+                "Bridge %s %s, retrying command %s in %.1fs (attempt %d/%d)",
+                self.host,
+                kind,
+                payload,
+                delay,
+                tries,
+                limit,
+            )
+            await asyncio.sleep(delay)
 
     # -- convenience command wrappers -------------------------------------
 

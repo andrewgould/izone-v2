@@ -53,10 +53,12 @@ version.
   unit modes *Exhaust* and *PumpOnly*, have no v1 equivalent, so they currently
   read as a closed zone and as cool. Here, Override reads as climate control,
   Constant as open, Exhaust as fan-only and PumpOnly as dry.
-- **`{BUSY}` replies.** This integration paces commands and retries a command
-  the bridge answers with `{BUSY}` (seen here when many zones are commanded at
-  once, or while a damper is still moving). The built-in integration plans to
-  add this.
+- **`{BUSY}` and `{ERROR}` replies.** This integration paces commands and
+  retries a command the bridge answers with `{BUSY}` (seen here when many zones
+  are commanded at once, or while a damper is still moving). The built-in
+  integration plans to add this. It also retries `{ERROR}` a few times, more
+  slowly: the controller sometimes rejects an ordinary zone command and then
+  accepts the same command a little later.
 - **Change notifications.** This integration treats any `iZoneChanged_*` packet
   as a prompt to poll early. On this firmware they arrive about 3 s after a real
   change and never after a no-op, but they have been seen with no link to
@@ -187,8 +189,10 @@ faulty zone (e.g. a climate zone whose wireless sensor keeps dropping out),
 not the bridge itself.
 
 The **Bridge overloaded** binary sensor turns on when commands keep failing
-(≥3 failures within 5 minutes), and the **Command failures** sensor exposes the
-running count. Use either to drive a recovery automation — for example, power-
+(≥3 failures within 5 minutes, with no successful command since), and the
+**Command failures** sensor exposes the running count. A command that gets
+through resets the count, and so does the bridge answering again after it was
+unreachable, so a power cycle doesn't leave the sensor on to trigger another. Use either to drive a recovery automation — for example, power-
 cycling the hub via a smart plug:
 
 ```yaml
@@ -197,6 +201,7 @@ automation:
     triggers:
       - trigger: state
         entity_id: binary_sensor.izone_XXXXXXXXX_bridge_overloaded
+        from: "off"
         to: "on"
         for: "00:02:00"
     actions:

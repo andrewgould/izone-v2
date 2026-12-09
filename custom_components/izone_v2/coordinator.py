@@ -98,7 +98,11 @@ class IZoneCoordinator(DataUpdateCoordinator[IZoneData]):
     def _note_command_result(self, ok: bool) -> None:
         """Record a command outcome and push the health state to listeners."""
         now = self.hass.loop.time()
-        if not ok:
+        if ok:
+            # A command that gets through means the bridge isn't wedged, so
+            # earlier failures no longer count towards "Bridge overloaded".
+            self._command_failures.clear()
+        else:
             self._command_failures.append(now)
         self._prune_failures(now)
         self.async_update_listeners()
@@ -108,6 +112,23 @@ class IZoneCoordinator(DataUpdateCoordinator[IZoneData]):
             now - self._command_failures[0] > COMMAND_FAILURE_WINDOW
         ):
             self._command_failures.popleft()
+
+    @callback
+    def _forget_failures_after_outage(self) -> None:
+        """Clear the failure count once the bridge answers again after an outage.
+
+        The usual reason the bridge was unreachable is that something (often
+        an automation acting on "Bridge overloaded") power-cycled it. The
+        failures from before describe hardware that has since restarted, and
+        keeping them would turn "Bridge overloaded" straight back on as the
+        entities come back - which set off a second power cycle on 10 Dec 2026.
+        """
+        if self._command_failures:
+            _LOGGER.debug(
+                "Bridge is answering again; forgetting %d earlier command failures",
+                len(self._command_failures),
+            )
+            self._command_failures.clear()
 
     @property
     def recent_command_failures(self) -> int:
@@ -369,6 +390,8 @@ class IZoneCoordinator(DataUpdateCoordinator[IZoneData]):
     async def _async_update_data(self) -> IZoneData:
         try:
             response = await self.api.async_get_system()
+            if not self.last_update_success:
+                self._forget_failures_after_outage()
             system = response["SystemV2"]
             if not system_snapshot_valid(system):
                 return self._keep_last_snapshot()

@@ -32,7 +32,9 @@ FIRMWARE_RETRY = 600  # seconds, after a failed read
 # commands are counted, and the count at which the "bridge overloaded"
 # binary sensor turns on. Tuned so brief scene-storm contention (a few
 # failures that quickly recover) doesn't trip it, but a genuinely wedged
-# hub does - letting an automation power-cycle the hardware.
+# hub does - letting an automation power-cycle the hardware. A command that
+# succeeds resets the count, and so does the bridge answering again after
+# being unreachable (it has usually just been power-cycled).
 COMMAND_FAILURE_WINDOW = 300
 OVERLOAD_THRESHOLD = 3
 
