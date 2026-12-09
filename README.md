@@ -72,7 +72,7 @@ zone, supply and return temperature sensors, Free Air as the Eco preset, zone
 airflow limits as services, and diagnostics. This integration adds:
 
 - each zone as its own device, with the zone name as its suggested area
-- damper position, wireless sensor battery and signal strength
+- damper position and airflow balance, wireless sensor battery and signal strength
 - damper fault, sensor fault and filter warning binary sensors, and a button
   to reset the filter warning after a clean
 - control zone, AC run hours and firmware sensors
@@ -122,6 +122,7 @@ IP address manually.
 | AC run hours | `sensor` (diagnostic, total increasing) — the controller's run-hours counter (`AcRunH`, not in the published spec) |
 | Zone temperature | `sensor` per zone with a sensor |
 | Damper position | `sensor` per zone (diagnostic) |
+| Balance maximum / minimum | `sensor` per zone (%, diagnostic): the installer's airflow balance limits |
 | Wireless sensor battery | `sensor` (full/half/empty, diagnostic) |
 | Wireless sensor signal strength | `sensor` (full/half/quarter/none, diagnostic) |
 | Filter warning, damper fault, sensor fault | `binary_sensor` (diagnostic). The filter warning is the controller's reminder timer running out; attribute `reminder_interval_months` |
