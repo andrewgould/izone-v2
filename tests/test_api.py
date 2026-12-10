@@ -720,6 +720,18 @@ def test_system_snapshot_valid() -> None:
     assert not api.system_snapshot_valid({})
 
 
+def test_favourite_valid() -> None:
+    assert api.favourite_valid(_fav((3, 2200), (2, 2300), (3, 1650)))
+    assert api.favourite_valid(_fav((2, 2300), (2, 2300)))
+    # Just after a bridge restart: every zone in Auto at setpoint 0
+    assert not api.favourite_valid(_fav(*[(3, 0)] * 14))
+    assert not api.favourite_valid(_fav(*[(0, 0)] * 14))
+    # One blank climate zone is enough to distrust the reply
+    assert not api.favourite_valid(_fav((3, 2200), (3, 0)))
+    # A closed zone's setpoint isn't used, so it doesn't matter
+    assert api.favourite_valid(_fav((3, 2200), (2, 0)))
+
+
 def test_zone_snapshot_valid() -> None:
     assert api.zone_snapshot_valid({"Index": 0, "Mode": 3, "Setpoint": 2200})
     assert api.zone_snapshot_valid({"Index": 6, "Mode": 2, "Setpoint": 2200})

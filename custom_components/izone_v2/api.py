@@ -522,6 +522,26 @@ def zone_snapshot_valid(zone: dict[str, Any]) -> bool:
     return _wire_int(zone.get("Mode")) != 0
 
 
+def favourite_valid(favourite: dict[str, Any]) -> bool:
+    """Whether a SchedulesV2 datagram carries the favourite as really stored.
+
+    While a restarted bridge hasn't heard from the controller yet, it answers
+    with the name in place but every zone in Auto at setpoint 0 (Dec 2026).
+    A stored climate setpoint is always 1500-3000, so anything else in an Auto
+    zone isn't real. Applied, it drives every zone to the minimum setpoint.
+    """
+    zones = favourite.get("Zones") or []
+    if zones and not any(_wire_int(zone.get("Setpoint")) for zone in zones):
+        return False
+    return all(
+        FAVOURITE_SETPOINT_MIN
+        <= _wire_int(zone.get("Setpoint"))
+        <= FAVOURITE_SETPOINT_MAX
+        for zone in zones
+        if _wire_int(zone.get("Mode")) == ZoneMode.AUTO
+    )
+
+
 def is_climate_zone(zone: dict[str, Any]) -> bool:
     """Whether a zone holds its own setpoint, and so gets a climate entity.
 

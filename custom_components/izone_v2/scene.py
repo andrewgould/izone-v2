@@ -32,6 +32,7 @@ from .api import (
     describe_favourite_zones,
     favourite_mismatches,
     favourite_target_reached,
+    favourite_valid,
     favourite_zones_with,
     plan_favourite_zones,
 )
@@ -108,7 +109,10 @@ async def async_setup_entry(
         name = clean_string(favourite.get("Name"))
         if not name:
             continue  # unused favourite slot
-        entities.append(IZoneFavouriteScene(coordinator, index, name, favourite))
+        # Keep the scene even if its contents aren't readable yet; they're
+        # read again when it's activated.
+        stored = favourite if favourite_valid(favourite) else None
+        entities.append(IZoneFavouriteScene(coordinator, index, name, stored))
     async_add_entities(entities)
 
     platform = entity_platform.async_get_current_platform()
@@ -165,12 +169,25 @@ class IZoneFavouriteScene(IZoneEntity, Scene):
     async def async_activate(self, **kwargs: Any) -> None:
         # Fetch the favourite's current target so we can confirm it applied.
         # (Fetched fresh in case it was edited in the iZone app since setup.)
+        # A bridge that has just restarted answers with blank zones (Auto at
+        # setpoint 0). Following those through would send every zone to its
+        # minimum, so fall back to what the favourite held when last read.
         try:
             target = await self.coordinator.api.async_get_favourite(self._index)
         except IZoneError:
             target = None
         else:
-            self._favourite = target
+            if favourite_valid(target):
+                self._favourite = target
+            else:
+                _LOGGER.warning(
+                    "Bridge returned blank data for favourite '%s', using %s",
+                    self._attr_name,
+                    "its last known settings"
+                    if self._favourite is not None
+                    else "the controller's copy without checking the result",
+                )
+                target = self._favourite
 
         # A newer scene supersedes whatever an earlier one was still applying.
         self.coordinator.replace_zone_targets({})
@@ -215,6 +232,12 @@ class IZoneFavouriteScene(IZoneEntity, Scene):
             current = await api.async_get_favourite(self._index)
         except IZoneError as err:
             raise HomeAssistantError(str(err)) from err
+        if not favourite_valid(current):
+            # An edit writes all the zones back, so it would store the blanks.
+            raise HomeAssistantError(
+                f"The bridge returned blank data for favourite '{self._attr_name}'; "
+                "try again once the controller is reporting normally"
+            )
 
         # Each edit is a (label, send, kept) triple: kept() checks the
         # favourite as read back from the controller.
@@ -282,10 +305,13 @@ class IZoneFavouriteScene(IZoneEntity, Scene):
                     last_error = err
                 await asyncio.sleep(FAVOURITE_WRITE_SETTLE)
             try:
-                self._favourite = await api.async_get_favourite(self._index)
+                stored_now = await api.async_get_favourite(self._index)
             except IZoneError as err:
                 last_error = err
                 continue
+            if not favourite_valid(stored_now):
+                continue
+            self._favourite = stored_now
             pending = [edit for edit in pending if not edit[2](self._favourite)]
             if not pending:
                 break
