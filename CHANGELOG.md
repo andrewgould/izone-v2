@@ -4,6 +4,18 @@ Versions follow [semantic versioning](https://semver.org/). The version in
 `manifest.json` is what HACS installs, and each release tag must match it. A
 release's notes are its section of this file.
 
+## 1.14.3
+
+- **A favourite activated just after a bridge restart no longer sets every
+  zone to its minimum temperature.** Until the bridge has heard from the
+  controller, it can return a favourite with every zone in climate control at
+  0°. The integration took that as the favourite's real settings and sent 0°
+  to each zone, which the controller turned into 15°. Blank replies are now
+  recognised, and the favourite's last known settings are used instead.
+- `izone_v2.update_favourite` refuses to edit a favourite while the bridge is
+  returning blank data. An edit writes every zone back, so it could have
+  overwritten the stored favourite with the blanks.
+
 ## 1.14.2
 
 - **`{ERROR}` replies are retried.** Some controllers occasionally answer
