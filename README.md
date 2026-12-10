@@ -53,10 +53,12 @@ version.
   unit modes *Exhaust* and *PumpOnly*, have no v1 equivalent, so they currently
   read as a closed zone and as cool. Here, Override reads as climate control,
   Constant as open, Exhaust as fan-only and PumpOnly as dry.
-- **`{BUSY}` replies.** This integration paces commands and retries a command
-  the bridge answers with `{BUSY}` (seen here when many zones are commanded at
-  once, or while a damper is still moving). The built-in integration plans to
-  add this.
+- **`{BUSY}` and `{ERROR}` replies.** This integration paces commands and
+  retries a command the bridge answers with `{BUSY}` (seen here when many zones
+  are commanded at once, or while a damper is still moving). The built-in
+  integration plans to add this. It also retries `{ERROR}` a few times, more
+  slowly: the controller sometimes rejects an ordinary zone command and then
+  accepts the same command a little later.
 - **Change notifications.** This integration treats any `iZoneChanged_*` packet
   as a prompt to poll early. On this firmware they arrive about 3 s after a real
   change and never after a no-op, but they have been seen with no link to
@@ -187,25 +189,24 @@ faulty zone (e.g. a climate zone whose wireless sensor keeps dropping out),
 not the bridge itself.
 
 The **Bridge overloaded** binary sensor turns on when commands keep failing
-(≥3 failures within 5 minutes), and the **Command failures** sensor exposes the
-running count. Use either to drive a recovery automation — for example, power-
-cycling the hub via a smart plug:
+(≥3 failures within 5 minutes, with no successful command since), and the
+**Command failures** sensor exposes the running count. A command that gets
+through resets the count, and so does the bridge answering again after it was
+unreachable.
 
-```yaml
-automation:
-  - alias: Power-cycle iZone hub when overloaded
-    triggers:
-      - trigger: state
-        entity_id: binary_sensor.izone_XXXXXXXXX_bridge_overloaded
-        to: "on"
-        for: "00:02:00"
-    actions:
-      - action: switch.turn_off
-        target: { entity_id: switch.izone_hub_power }
-      - delay: "00:00:20"
-      - action: switch.turn_on
-        target: { entity_id: switch.izone_hub_power }
-```
+If the iZone hardware is on smart plugs, the **power-cycle blueprint** turns
+that into a recovery automation:
+
+[![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fandrewgould%2Fizone-v2%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fizone_v2%2Fpower_cycle_when_overloaded.yaml)
+
+It cuts power to the bridge, and the wall controller if it has a plug of its
+own, once **Bridge overloaded** has been on for a while (2 minutes by default).
+Then it restores the controller first and the bridge after it. It only reacts
+to the sensor turning on from off, not to it coming back from unavailable.
+After a power cycle it ignores the sensor for a cool-down period (15 minutes
+by default) while the hardware restarts. All the timings can be changed, and
+you can add your own actions, such as a notification. Only point it at plugs
+that power nothing but the iZone hardware.
 
 To avoid triggering the overload in the first place, prefer this integration's
 own **favourite `scene` entities** (a single `FavouriteSet` command the bridge

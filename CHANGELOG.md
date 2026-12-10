@@ -4,6 +4,28 @@ Versions follow [semantic versioning](https://semver.org/). The version in
 `manifest.json` is what HACS installs, and each release tag must match it. A
 release's notes are its section of this file.
 
+## 1.14.2
+
+- **`{ERROR}` replies are retried.** Some controllers occasionally answer
+  `{ERROR}` to a valid zone command and accept the same command moments
+  later. Commands now get three more tries, 2, 5 and 10 seconds apart, before
+  they fail, so a setpoint or mode change no longer errors out on one bad
+  reply. Favourite edits and the filter reset are unchanged: `{ERROR}` is
+  expected there, and they check the result by reading it back.
+- **Bridge overloaded reflects the current state.** A successful command now
+  clears the failure count, so the sensor goes off once commands get through
+  again instead of staying on for the rest of the five-minute window. The
+  count is also cleared when the bridge comes back after being unreachable,
+  so the sensor no longer reappears as **on** along with the other entities.
+- **New: a power-cycle blueprint**
+  (`blueprints/automation/izone_v2/power_cycle_when_overloaded.yaml`, with an
+  import button in the README). It replaces the README's example automation.
+  For iZone hardware on smart plugs, it cuts and restores power once **Bridge
+  overloaded** has been on for a while, controller first and then the bridge.
+  It ignores the sensor coming back from unavailable and waits out a cool-down
+  afterwards. All timings can be changed, and you can add actions such as a
+  notification.
+
 ## 1.14.1
 
 **Requires Home Assistant 2026.11.0 or newer** (was 2026.8.0). On an older

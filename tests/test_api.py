@@ -13,8 +13,9 @@ from aiohttp.test_utils import TestServer
 
 @pytest.fixture(autouse=True)
 def _no_command_settle(monkeypatch):
-    """Zero the command pacing delay so the suite doesn't sleep for real."""
+    """Zero the command pacing and retry delays so the suite doesn't sleep."""
     monkeypatch.setattr(api, "COMMAND_SETTLE_DELAY", 0)
+    monkeypatch.setattr(api, "COMMAND_ERROR_DELAYS", (0, 0, 0))
 
 
 # --- pure helpers ----------------------------------------------------------
@@ -833,3 +834,63 @@ async def test_filter_reset_gives_up_on_only_zeroed_snapshots(monkeypatch) -> No
     mock = MockBridge(system_bodies=[_system_with("", mode=0, fan=0)])
     with pytest.raises(api.IZoneError):
         await _reset_filter(mock, monkeypatch)
+
+
+async def test_command_retries_through_error_then_succeeds() -> None:
+    mock = MockBridge(command_reply=[b"{ERROR}", b"{ERROR}", b"{OK}"])
+    await mock.server.start_server()
+    results: list[bool] = []
+    try:
+        async with ClientSession() as session:
+            client = api.IZoneApi(session, mock.host)
+            client.on_command_result = results.append
+            await client.async_set_zone_setpoint(1, 21.0)
+        assert len(mock.commands) == 3
+    finally:
+        await mock.server.close()
+    # Recovered within its retries, so it isn't a failure for bridge health.
+    assert results == [True]
+
+
+async def test_command_gives_up_after_error_retries() -> None:
+    mock = MockBridge(command_reply=b"{ERROR}")
+    await mock.server.start_server()
+    results: list[bool] = []
+    try:
+        async with ClientSession() as session:
+            client = api.IZoneApi(session, mock.host)
+            client.on_command_result = results.append
+            with pytest.raises(api.IZoneCommandError):
+                await client.async_command({"SysOn": 1})
+        assert len(mock.commands) == 1 + api.COMMAND_ERROR_RETRIES
+    finally:
+        await mock.server.close()
+    assert results == [False]
+
+
+async def test_favourite_edits_do_not_retry_error() -> None:
+    mock = MockBridge(command_reply=b"{ERROR}")
+    await mock.server.start_server()
+    try:
+        async with ClientSession() as session:
+            client = api.IZoneApi(session, mock.host)
+            with pytest.raises(api.IZoneCommandError):
+                await client.async_set_favourite_fan(1, api.SysFan.HIGH)
+        assert len(mock.commands) == 1
+    finally:
+        await mock.server.close()
+
+
+async def test_busy_and_error_retries_are_counted_separately(monkeypatch) -> None:
+    monkeypatch.setattr(api, "COMMAND_BUSY_DELAYS", (0, 0, 0, 0, 0, 0))
+    mock = MockBridge(
+        command_reply=[b"{BUSY}", b"{ERROR}", b"{BUSY}", b"{ERROR}", b"{OK}"]
+    )
+    await mock.server.start_server()
+    try:
+        async with ClientSession() as session:
+            client = api.IZoneApi(session, mock.host)
+            await client.async_command({"ZoneMode": {"Index": 1, "Mode": 3}})
+        assert len(mock.commands) == 5
+    finally:
+        await mock.server.close()
